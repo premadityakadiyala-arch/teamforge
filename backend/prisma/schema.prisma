@@ -1,0 +1,125 @@
+// Prisma schema for TeamForge backend
+// Database: Supabase PostgreSQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  runs          Run[]
+}
+
+model Run {
+  id              String      @id @default(cuid())
+  userId          String
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  idea            String
+  status          RunStatus   @default(PENDING)
+  currentTurn     Int         @default(0)
+  reviewRounds    Int         @default(0)
+  pmPlan          Json?
+  architectDesign Json?
+  workspacePath   String?
+  finalZipPath    String?
+  summary         String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  messages        AgentMessage[]
+  toolLogs        ToolLog[]
+  auditLogs       AuditLog[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model AgentMessage {
+  id        String      @id @default(cuid())
+  runId     String
+  run       Run         @relation(fields: [runId], references: [id], onDelete: Cascade)
+  agent     AgentRole
+  content   String
+  turn      Int
+  createdAt DateTime    @default(now())
+
+  @@index([runId])
+  @@index([agent])
+}
+
+model ToolLog {
+  id            String   @id @default(cuid())
+  runId         String
+  run           Run      @relation(fields: [runId], references: [id], onDelete: Cascade)
+  agent         AgentRole
+  toolName      String
+  input         Json
+  output        Json?
+  durationMs    Int
+  success       Boolean
+  error         String?
+  createdAt     DateTime @default(now())
+
+  @@index([runId])
+  @@index([agent])
+}
+
+model AuditLog {
+  id          String       @id @default(cuid())
+  runId       String
+  run         Run          @relation(fields: [runId], references: [id], onDelete: Cascade)
+  action      AuditAction
+  riskLevel   RiskLevel
+  details     Json
+  approved    Boolean?
+  approvedBy  String?
+  createdAt   DateTime     @default(now())
+
+  @@index([runId])
+  @@index([action])
+}
+
+enum RunStatus {
+  PENDING
+  PLANNING
+  ARCHITECTING
+  DEVELOPING
+  REVIEWING
+  FIXING
+  COMPLETED
+  FAILED
+  STOPPED
+}
+
+enum AgentRole {
+  ORCHESTRATOR
+  PRODUCT_MANAGER
+  ARCHITECT
+  DEVELOPER
+  REVIEWER
+}
+
+enum AuditAction {
+  PLAN_CREATED
+  PLAN_APPROVED
+  PLAN_REJECTED
+  FILE_WRITTEN
+  CHECKER_RAN
+  ZIP_CREATED
+  RUN_STOPPED
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
