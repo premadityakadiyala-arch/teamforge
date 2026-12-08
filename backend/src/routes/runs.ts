@@ -7,6 +7,7 @@ import { asyncHandler, AppError } from '../middleware/errorHandler.js';
 import { config } from '../config/index.js';
 import type { Run, PlanOutput } from '@shared/types';
 import { RunStatus } from '@shared/types';
+import { Prisma } from '@prisma/client';
 
 const router = Router();
 
@@ -129,7 +130,7 @@ router.put('/:id/approve', authMiddleware, asyncHandler(async (req: Request, res
       runId,
       action: 'PLAN_APPROVED',
       riskLevel: 'MEDIUM',
-      details: { plan },
+      details: { plan } as unknown as Prisma.JsonObject,
       approved: true,
       approvedBy: userId,
     },
@@ -168,7 +169,7 @@ router.post('/:id/stop', authMiddleware, asyncHandler(async (req: Request, res: 
       runId,
       action: 'RUN_STOPPED',
       riskLevel: 'HIGH',
-      details: { previousStatus: run.status },
+      details: { previousStatus: run.status } as unknown as Prisma.JsonObject,
       approved: true,
       approvedBy: userId,
     },
