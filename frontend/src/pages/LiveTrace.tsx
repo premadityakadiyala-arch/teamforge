@@ -1,15 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useRunStore } from '../store/runStore';
-import type { SSEEvent, SSEEventType, AgentRole, AgentStatus } from '@shared/types';
-
-const AGENT_COLORS: Record<AgentRole, string> = {
-  ORCHESTRATOR: 'bg-red-500',
-  PRODUCT_MANAGER: 'bg-purple-500',
-  ARCHITECT: 'bg-cyan-500',
-  DEVELOPER: 'bg-emerald-500',
-  REVIEWER: 'bg-amber-500',
-};
+import type { SSEEvent, SSEEventType, AgentRole } from '@shared/types';
+import { AgentStatus } from '@shared/types';
 
 const AGENT_LABELS: Record<AgentRole, string> = {
   ORCHESTRATOR: 'Orchestrator',
@@ -19,11 +12,25 @@ const AGENT_LABELS: Record<AgentRole, string> = {
   REVIEWER: 'Reviewer',
 };
 
-const STATUS_COLORS: Record<AgentStatus, string> = {
-  PENDING: 'bg-gray-400',
-  RUNNING: 'bg-blue-500',
-  DONE: 'bg-green-500',
-  FAILED: 'bg-red-500',
+const STATUS_LABELS: Record<AgentStatus, string> = {
+  PENDING: 'Pending',
+  RUNNING: 'Running',
+  DONE: 'Done',
+  FAILED: 'Failed',
+};
+
+const STATUS_BADGE_COLORS: Record<AgentStatus, string> = {
+  PENDING: 'bg-gray-100 text-gray-600',
+  RUNNING: 'bg-blue-100 text-blue-700',
+  DONE: 'bg-green-100 text-green-700',
+  FAILED: 'bg-red-100 text-red-700',
+};
+
+const STATUS_DOT_CLASSES: Record<AgentStatus, string> = {
+  PENDING: 'agent-status-pending',
+  RUNNING: 'agent-status-running',
+  DONE: 'agent-status-done',
+  FAILED: 'agent-status-failed',
 };
 
 export default function LiveTrace() {
@@ -36,18 +43,18 @@ export default function LiveTrace() {
     traceEvents,
     sseConnected,
     clearTrace,
-    loading,
     error,
     clearError,
   } = useRunStore();
 
-  const [agentStatuses, setAgentStatuses] = useState<Record<AgentRole, AgentStatus>>({
-    ORCHESTRATOR: 'PENDING',
-    PRODUCT_MANAGER: 'PENDING',
-    ARCHITECT: 'PENDING',
-    DEVELOPER: 'PENDING',
-    REVIEWER: 'PENDING',
-  });
+  const initialStatuses: Record<AgentRole, AgentStatus> = {
+    ORCHESTRATOR: AgentStatus.PENDING,
+    PRODUCT_MANAGER: AgentStatus.PENDING,
+    ARCHITECT: AgentStatus.PENDING,
+    DEVELOPER: AgentStatus.PENDING,
+    REVIEWER: AgentStatus.PENDING,
+  };
+  const [agentStatuses, setAgentStatuses] = useState<Record<AgentRole, AgentStatus>>(initialStatuses);
 
   const [currentTurn, setCurrentTurn] = useState(0);
   const [reviewRounds, setReviewRounds] = useState(0);
@@ -200,27 +207,20 @@ export default function LiveTrace() {
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 sticky top-24 h-fit">
             <h3 className="text-lg font-semibold text-gray-900 mb-4">Agent Status</h3>
             <div className="space-y-3">
-              {(Object.keys(AGENT_LABELS) as AgentRole[]).map((agent) => (
-                <div key={agent} className="flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    <div className={`agent-status-dot ${{
-                      PENDING: 'agent-status-pending',
-                      RUNNING: 'agent-status-running',
-                      DONE: 'agent-status-done',
-                      FAILED: 'agent-status-failed',
-                    }[agentStatuses[agent]]}`} />
-                    <span className="text-sm font-medium text-gray-700">{AGENT_LABELS[agent]}</span>
+              {(Object.keys(AGENT_LABELS) as AgentRole[]).map((agent) => {
+                const status = agentStatuses[agent];
+                return (
+                  <div key={agent} className="flex items-center justify-between">
+                    <div className="flex items-center space-x-3">
+                      <div className={`agent-status-dot ${STATUS_DOT_CLASSES[status]}`} />
+                      <span className="text-sm font-medium text-gray-700">{AGENT_LABELS[agent]}</span>
+                    </div>
+                    <span className={`text-xs px-2 py-0.5 rounded-full ${STATUS_BADGE_COLORS[status]}`}>
+                      {STATUS_LABELS[status]}
+                    </span>
                   </div>
-                  <span className={`text-xs px-2 py-0.5 rounded-full ${
-                    agentStatuses[agent] === 'PENDING' ? 'bg-gray-100 text-gray-600' :
-                    agentStatuses[agent] === 'RUNNING' ? 'bg-blue-100 text-blue-700' :
-                    agentStatuses[agent] === 'DONE' ? 'bg-green-100 text-green-700' :
-                    'bg-red-100 text-red-700'
-                  }`}>
-                    {agentStatuses[agent]}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="mt-6 pt-4 border-t border-gray-200 space-y-2 text-sm">

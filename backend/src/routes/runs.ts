@@ -5,7 +5,8 @@ import prisma from '../db/index.js';
 import { authMiddleware, optionalAuthMiddleware } from '../auth/index.js';
 import { asyncHandler, AppError } from '../middleware/errorHandler.js';
 import { config } from '../config/index.js';
-import type { Run, RunStatus, PlanOutput } from '@shared/types';
+import type { Run, PlanOutput } from '@shared/types';
+import { RunStatus } from '@shared/types';
 
 const router = Router();
 

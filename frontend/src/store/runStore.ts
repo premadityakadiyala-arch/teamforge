@@ -1,6 +1,6 @@
 // Run store using Zustand
 import { create } from 'zustand';
-import type { Run, AgentMessage, ToolLog, AuditLog, SSEEvent, WorkspaceTree, WorkspaceFile, ReviewIssue } from '@shared/types';
+import type { Run, SSEEvent, WorkspaceTree, WorkspaceFile, ReviewIssue } from '@shared/types';
 import { api } from '../services/api';
 
 interface RunState {

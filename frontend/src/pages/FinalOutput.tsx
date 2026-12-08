@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useRunStore } from '../store/runStore';
-import type { WorkspaceTree, WorkspaceFile } from '@shared/types';
+import type { WorkspaceTree } from '@shared/types';
 import { api } from '../services/api';
 
 export default function FinalOutput() {
   const { runId } = useParams<{ runId: string }>();
   const navigate = useNavigate();
-  const { currentRun, getRun, fileTree, selectedFile, setSelectedFile, setFileTree, loading, error, clearError } = useRunStore();
+  const { currentRun, getRun, fileTree, selectedFile, setSelectedFile, setFileTree, error, clearError } = useRunStore();
 
   const [downloading, setDownloading] = useState(false);
 

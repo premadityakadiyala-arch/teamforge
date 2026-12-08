@@ -30,7 +30,7 @@ const STATUS_ICONS: Record<RunStatus, string> = {
 
 export default function History() {
   const navigate = useNavigate();
-  const { runs, fetchRuns, loading, error, getRun } = useRunStore();
+  const { runs, fetchRuns, loading, error } = useRunStore();
 
   useEffect(() => {
     fetchRuns();

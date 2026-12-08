@@ -50,7 +50,7 @@ export default function PlanApproval() {
     if (!editedPlan) return;
     setEditedPlan({
       ...editedPlan,
-      requirements: editedPlan.requirements.map((r) =>
+      requirements: editedPlan.requirements.map((r: Requirement) =>
         r.id === id ? { ...r, [field]: value } : r
       ),
     });
@@ -60,7 +60,7 @@ export default function PlanApproval() {
     if (!editedPlan) return;
     setEditedPlan({
       ...editedPlan,
-      features: editedPlan.features.map((f) =>
+      features: editedPlan.features.map((f: Feature) =>
         f.id === id ? { ...f, [field]: value } : f
       ),
     });
@@ -70,7 +70,7 @@ export default function PlanApproval() {
     if (!editedPlan) return;
     setEditedPlan({
       ...editedPlan,
-      tasks: editedPlan.tasks.map((t) =>
+      tasks: editedPlan.tasks.map((t: Task) =>
         t.id === id ? { ...t, [field]: value } : t
       ),
     });
@@ -113,7 +113,7 @@ export default function PlanApproval() {
     if (!editedPlan) return;
     setEditedPlan({
       ...editedPlan,
-      requirements: editedPlan.requirements.filter((r) => r.id !== id),
+      requirements: editedPlan.requirements.filter((r: Requirement) => r.id !== id),
     });
   };
 
@@ -121,7 +121,7 @@ export default function PlanApproval() {
     if (!editedPlan) return;
     setEditedPlan({
       ...editedPlan,
-      features: editedPlan.features.filter((f) => f.id !== id),
+      features: editedPlan.features.filter((f: Feature) => f.id !== id),
     });
   };
 
@@ -129,7 +129,7 @@ export default function PlanApproval() {
     if (!editedPlan) return;
     setEditedPlan({
       ...editedPlan,
-      tasks: editedPlan.tasks.filter((t) => t.id !== id),
+      tasks: editedPlan.tasks.filter((t: Task) => t.id !== id),
     });
   };
 
@@ -238,8 +238,8 @@ function RequirementEditor({
   onAdd,
   onDelete,
 }: {
-  requirements: any[];
-  onUpdate: (id: string, field: string, value: any) => void;
+  requirements: Requirement[];
+  onUpdate: (id: string, field: keyof Requirement, value: any) => void;
   onAdd: () => void;
   onDelete: (id: string) => void;
 }) {
@@ -302,9 +302,9 @@ function FeatureEditor({
   onAdd,
   onDelete,
 }: {
-  features: any[];
-  requirements: any[];
-  onUpdate: (id: string, field: string, value: any) => void;
+  features: Feature[];
+  requirements: Requirement[];
+  onUpdate: (id: string, field: keyof Feature, value: any) => void;
   onAdd: () => void;
   onDelete: (id: string) => void;
 }) {
@@ -386,9 +386,9 @@ function TaskEditor({
   onAdd,
   onDelete,
 }: {
-  tasks: any[];
-  features: any[];
-  onUpdate: (id: string, field: string, value: any) => void;
+  tasks: Task[];
+  features: Feature[];
+  onUpdate: (id: string, field: keyof Task, value: any) => void;
   onAdd: () => void;
   onDelete: (id: string) => void;
 }) {

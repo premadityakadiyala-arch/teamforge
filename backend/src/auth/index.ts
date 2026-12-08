@@ -1,6 +1,7 @@
 // Authentication utilities - JWT + bcrypt
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
+import { Request, Response, NextFunction } from 'express';
 import { config } from '../config/index.js';
 import type { User } from '@shared/types';
 
@@ -21,7 +22,7 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 
 export function generateToken(payload: Omit<JWTPayload, 'iat' | 'exp'>): string {
   return jwt.sign(payload, config.JWT_SECRET, {
-    expiresIn: config.JWT_EXPIRES_IN,
+    expiresIn: config.JWT_EXPIRES_IN as jwt.SignOptions['expiresIn'],
   });
 }
 
@@ -42,9 +43,9 @@ export function extractTokenFromHeader(authHeader: string | undefined): string |
 
 // Express middleware for authentication
 export function authMiddleware(
-  req: Express.Request,
-  res: Express.Response,
-  next: Express.NextFunction
+  req: Request,
+  res: Response,
+  next: NextFunction
 ): void {
   const token = extractTokenFromHeader(req.headers.authorization);
 
@@ -60,22 +61,22 @@ export function authMiddleware(
   }
 
   // Attach user to request
-  (req as Express.Request & { user: JWTPayload }).user = payload;
+  (req as Request & { user: JWTPayload }).user = payload;
   next();
 }
 
 // Optional auth - attaches user if token is valid, but doesn't require it
 export function optionalAuthMiddleware(
-  req: Express.Request,
-  res: Express.Response,
-  next: Express.NextFunction
+  req: Request,
+  res: Response,
+  next: NextFunction
 ): void {
   const token = extractTokenFromHeader(req.headers.authorization);
 
   if (token) {
     const payload = verifyToken(token);
     if (payload) {
-      (req as Express.Request & { user?: JWTPayload }).user = payload;
+      (req as Request & { user?: JWTPayload }).user = payload;
     }
   }
   next();

@@ -6,7 +6,7 @@ import type { ReviewIssue } from '@shared/types';
 export default function ReviewLoop() {
   const { runId } = useParams<{ runId: string }>();
   const navigate = useNavigate();
-  const { currentRun, getRun, reviewIssues, setReviewIssues, loading, error, clearError } = useRunStore();
+  const { currentRun, getRun, reviewIssues, setReviewIssues, error, clearError } = useRunStore();
 
   const [selectedIssue, setSelectedIssue] = useState<ReviewIssue | null>(null);
   const [showFixedCode, setShowFixedCode] = useState(false);
@@ -40,7 +40,7 @@ export default function ReviewLoop() {
         {
           file: 'src/api/todos.ts',
           line: 12,
-          problem: 'API error handling doesn't distinguish between network and server errors',
+          problem: "API error handling doesn't distinguish between network and server errors",
           suggestedFix: 'Check error.response for server errors vs error.message for network errors',
           severity: 'info',
         },
