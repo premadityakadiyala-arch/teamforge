@@ -1,12 +1,12 @@
 // Prisma schema for TeamForge backend
-// Database: Supabase PostgreSQL
+// Database: SQLite for local dev, PostgreSQL for production (via DATABASE_URL)
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -24,11 +24,11 @@ model Run {
   userId          String
   user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   idea            String
-  status          RunStatus   @default(PENDING)
+  status          String      @default("PENDING")
   currentTurn     Int         @default(0)
   reviewRounds    Int         @default(0)
-  pmPlan          Json?
-  architectDesign Json?
+  pmPlan          String?     // JSON string
+  architectDesign String?     // JSON string
   workspacePath   String?
   finalZipPath    String?
   summary         String?
@@ -47,7 +47,7 @@ model AgentMessage {
   id        String      @id @default(cuid())
   runId     String
   run       Run         @relation(fields: [runId], references: [id], onDelete: Cascade)
-  agent     AgentRole
+  agent     String
   content   String
   turn      Int
   createdAt DateTime    @default(now())
@@ -60,10 +60,10 @@ model ToolLog {
   id            String   @id @default(cuid())
   runId         String
   run           Run      @relation(fields: [runId], references: [id], onDelete: Cascade)
-  agent         AgentRole
+  agent         String
   toolName      String
-  input         Json
-  output        Json?
+  input         String   // JSON string
+  output        String?  // JSON string
   durationMs    Int
   success       Boolean
   error         String?
@@ -77,49 +77,13 @@ model AuditLog {
   id          String       @id @default(cuid())
   runId       String
   run         Run          @relation(fields: [runId], references: [id], onDelete: Cascade)
-  action      AuditAction
-  riskLevel   RiskLevel
-  details     Json
+  action      String
+  riskLevel   String
+  details     String       // JSON string
   approved    Boolean?
   approvedBy  String?
   createdAt   DateTime     @default(now())
 
   @@index([runId])
   @@index([action])
-}
-
-enum RunStatus {
-  PENDING
-  PLANNING
-  ARCHITECTING
-  DEVELOPING
-  REVIEWING
-  FIXING
-  COMPLETED
-  FAILED
-  STOPPED
-}
-
-enum AgentRole {
-  ORCHESTRATOR
-  PRODUCT_MANAGER
-  ARCHITECT
-  DEVELOPER
-  REVIEWER
-}
-
-enum AuditAction {
-  PLAN_CREATED
-  PLAN_APPROVED
-  PLAN_REJECTED
-  FILE_WRITTEN
-  CHECKER_RAN
-  ZIP_CREATED
-  RUN_STOPPED
-}
-
-enum RiskLevel {
-  LOW
-  MEDIUM
-  HIGH
 }

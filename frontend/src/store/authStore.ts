@@ -59,13 +59,18 @@ export const useAuthStore = create<AuthState>()(
           set({ loading: false });
           return;
         }
+        // Add 5-second timeout
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 5000);
         try {
           api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-          const { data } = await api.get('/auth/me');
+          const { data } = await api.get('/auth/me', { signal: controller.signal });
           set({ user: data.user, loading: false });
         } catch {
           set({ user: null, token: null, loading: false });
           delete api.defaults.headers.common['Authorization'];
+        } finally {
+          clearTimeout(timeoutId);
         }
       },
 

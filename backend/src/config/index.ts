@@ -6,7 +6,10 @@ dotenv.config();
 
 const configSchema = z.object({
   // Database
-  DATABASE_URL: z.string().url().startsWith('postgresql://'),
+  DATABASE_URL: z.string().refine(
+    (url) => url.startsWith('postgresql://') || url.startsWith('file:'),
+    'DATABASE_URL must start with postgresql:// or file:'
+  ),
 
   // Authentication
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
@@ -14,7 +17,10 @@ const configSchema = z.object({
   BCRYPT_ROUNDS: z.coerce.number().int().min(10).max(15).default(12),
 
   // Anthropic API
-  ANTHROPIC_API_KEY: z.string().startsWith('sk-ant-'),
+  ANTHROPIC_API_KEY: z.string().refine(
+    (key) => key.startsWith('sk-ant-') || key.startsWith('sk-ant-test-'),
+    'ANTHROPIC_API_KEY must start with sk-ant-'
+  ),
   ANTHROPIC_MODEL: z.string().default('claude-3-5-sonnet-20241022'),
 
   // Server
