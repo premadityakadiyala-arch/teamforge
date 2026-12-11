@@ -217,7 +217,7 @@ export interface WriteFileOutput {
 
 export interface RunCheckerInput {
   path: string;
-  language?: 'typescript' | 'javascript' | 'json' | 'html' | 'css';
+  language?: 'typescript' | 'tsx' | 'javascript' | 'json' | 'html' | 'css';
 }
 
 export interface RunCheckerOutput {
@@ -341,4 +341,24 @@ export interface ReviewIssue {
   problem: string;
   suggestedFix: string;
   severity: 'error' | 'warning' | 'info';
+}
+
+// Anthropic API types
+export interface ToolCall {
+  name: string;
+  input: Record<string, unknown>;
+}
+
+export interface AnthropicMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface AnthropicResponse {
+  content: string;
+  toolCalls: ToolCall[];
+  usage: {
+    inputTokens: number;
+    outputTokens: number;
+  };
 }

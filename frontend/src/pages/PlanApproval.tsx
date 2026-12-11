@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
+import { ArrowRight, Trash2, Plus, FileText } from 'lucide-react';
 import { useRunStore } from '../store/runStore';
 import type { PlanOutput, Requirement, Feature, Task } from '@shared/types';
 
@@ -23,7 +25,6 @@ export default function PlanApproval() {
     }
   }, [runId, getRun, navigate, clearError]);
 
-  // Also check currentRun from store
   useEffect(() => {
     if (currentRun?.pmPlan && !editedPlan) {
       setEditedPlan(currentRun.pmPlan as PlanOutput);
@@ -41,8 +42,6 @@ export default function PlanApproval() {
   };
 
   const handleReject = () => {
-    // In a real app, this would send a rejection to the backend
-    // For now, just go back to idea input
     navigate('/');
   };
 
@@ -50,7 +49,7 @@ export default function PlanApproval() {
     if (!editedPlan) return;
     setEditedPlan({
       ...editedPlan,
-      requirements: editedPlan.requirements.map((r: Requirement) =>
+      requirements: editedPlan.requirements.map((r) =>
         r.id === id ? { ...r, [field]: value } : r
       ),
     });
@@ -60,7 +59,7 @@ export default function PlanApproval() {
     if (!editedPlan) return;
     setEditedPlan({
       ...editedPlan,
-      features: editedPlan.features.map((f: Feature) =>
+      features: editedPlan.features.map((f) =>
         f.id === id ? { ...f, [field]: value } : f
       ),
     });
@@ -70,7 +69,7 @@ export default function PlanApproval() {
     if (!editedPlan) return;
     setEditedPlan({
       ...editedPlan,
-      tasks: editedPlan.tasks.map((t: Task) =>
+      tasks: editedPlan.tasks.map((t) =>
         t.id === id ? { ...t, [field]: value } : t
       ),
     });
@@ -113,7 +112,7 @@ export default function PlanApproval() {
     if (!editedPlan) return;
     setEditedPlan({
       ...editedPlan,
-      requirements: editedPlan.requirements.filter((r: Requirement) => r.id !== id),
+      requirements: editedPlan.requirements.filter((r) => r.id !== id),
     });
   };
 
@@ -121,7 +120,7 @@ export default function PlanApproval() {
     if (!editedPlan) return;
     setEditedPlan({
       ...editedPlan,
-      features: editedPlan.features.filter((f: Feature) => f.id !== id),
+      features: editedPlan.features.filter((f) => f.id !== id),
     });
   };
 
@@ -129,105 +128,287 @@ export default function PlanApproval() {
     if (!editedPlan) return;
     setEditedPlan({
       ...editedPlan,
-      tasks: editedPlan.tasks.filter((t: Task) => t.id !== id),
+      tasks: editedPlan.tasks.filter((t) => t.id !== id),
     });
   };
 
+  const TAB_CONFIG = [
+    { id: 'requirements', label: 'Requirements', count: editedPlan?.requirements.length || 0 },
+    { id: 'features', label: 'Features', count: editedPlan?.features.length || 0 },
+    { id: 'tasks', label: 'Tasks', count: editedPlan?.tasks.length || 0 },
+  ];
+
   if (!editedPlan) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary-500 border-t-transparent"></div>
+      <div className="flex items-center justify-center min-h-[400px]">
+        <motion.div
+          className="flex flex-col items-center gap-4"
+          animate={{ opacity: 1 }}
+          initial={{ opacity: 0 }}
+        >
+          <div className="w-12 h-12 rounded-xl bg-[var(--agent-pm-bg)] flex items-center justify-center">
+            <FileText style={{ color: 'var(--agent-pm)', width: '28px', height: '28px' }} />
+          </div>
+          <span style={{ color: 'var(--fg-muted)', fontFamily: 'var(--font-ui)' }}>Loading plan…</span>
+        </motion.div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-5xl mx-auto">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">Review & Approve Plan</h1>
-        <p className="text-gray-600">
-          The Product Manager has created a plan based on your idea. Review and edit it below,
-          then approve to start the Architect, Developer, and Reviewer agents.
-        </p>
-      </div>
-
-      {error && (
-        <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm" role="alert">
-          {error}
+    <div className="page container" style={{ maxWidth: 'var(--container-xl)' }}>
+      {/* Header */}
+      <motion.div
+        className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8"
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+      >
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <ArrowRight className="w-5 h-5" style={{ color: 'var(--agent-pm)' }} />
+            <LinkButton to="/" style={{ color: 'var(--fg-muted)' }}>
+              Back to Ideas
+            </LinkButton>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight" style={{
+            color: 'var(--fg)',
+            fontFamily: 'var(--font-ui)',
+            lineHeight: 'var(--leading-tight)',
+          }}>
+            Review & Approve Plan
+          </h1>
+          <p style={{
+            color: 'var(--fg-muted)',
+            fontSize: 'var(--text-base)',
+            fontFamily: 'var(--font-ui)',
+            maxWidth: 'var(--container-md)',
+          }}>
+            The Product Manager has created a plan based on your idea. Review and edit it below, then approve to start the Architect, Developer, and Reviewer agents.
+          </p>
         </div>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleReject}
+            className="btn btn-ghost px-4 py-2"
+            style={{ minWidth: '120px' }}
+          >
+            Reject & Restart
+          </button>
+          <motion.button
+            onClick={handleApprove}
+            disabled={loading}
+            className="btn btn-primary px-6 py-3"
+            style={{ fontSize: 'var(--text-base)', padding: 'var(--space-3) var(--space-8)' }}
+            whileHover={{ y: -1, scale: [1, 1.01, 1] }}
+            whileTap={{ scale: 0.98 }}
+            aria-busy={loading}
+          >
+            {loading ? (
+              <span className="flex items-center gap-2" style={{ fontFamily: 'var(--font-ui)' }}>
+                Approving…
+              </span>
+            ) : (
+              <span className="flex items-center gap-2" style={{ fontFamily: 'var(--font-ui)' }}>
+                Approve & Start Agents <ArrowRight className="w-4 h-4" />
+              </span>
+            )}
+          </motion.button>
+        </div>
+      </motion.div>
+
+      {/* Error */}
+      {error && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2 }}
+          className="mb-6 rounded-xl p-4"
+          style={{
+            background: 'var(--risk-high-bg)',
+            border: '1px solid var(--risk-high-border)',
+            color: 'var(--risk-high)',
+            fontSize: 'var(--text-sm)',
+            fontFamily: 'var(--font-ui)',
+          }}
+          role="alert"
+        >
+          {error}
+        </motion.div>
       )}
 
-      <div className="border border-gray-200 rounded-lg overflow-hidden">
+      {/* Tabbed Editor */}
+      <div className="elevated-card overflow-hidden">
         {/* Tabs */}
-        <div className="flex border-b border-gray-200 bg-gray-50">
-          {[
-            { id: 'requirements', label: 'Requirements', count: editedPlan.requirements.length },
-            { id: 'features', label: 'Features', count: editedPlan.features.length },
-            { id: 'tasks', label: 'Tasks', count: editedPlan.tasks.length },
-          ].map((tab) => (
-            <button
+        <div className="flex border-b border-[var(--border)] bg-[var(--bg-elevated)] px-6 py-3">
+          {TAB_CONFIG.map((tab) => (
+            <motion.button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
-                activeTab === tab.id
-                  ? 'border-primary-500 text-primary-600 bg-white'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100'
-              }`}
+              className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-all"
+              style={{
+                color: activeTab === tab.id ? 'var(--agent-pm)' : 'var(--fg-muted)',
+                borderBottomColor: activeTab === tab.id ? 'var(--agent-pm)' : 'transparent',
+                backgroundColor: activeTab === tab.id ? 'var(--agent-pm-bg)' : 'transparent',
+              }}
+              whileHover={{ scale: [1, 1.02, 1] }}
+              whileTap={{ scale: 0.98 }}
             >
-              {tab.label} <span className="ml-2 px-2 py-0.5 text-xs bg-gray-200 rounded-full">{tab.count}</span>
-            </button>
+              <span style={{ fontFamily: 'var(--font-ui)' }}>{tab.label}</span>
+              <span style={{
+                fontSize: 'var(--text-xs)',
+                fontFamily: 'var(--font-mono)',
+                padding: '1px 6px',
+                borderRadius: 'var(--radius-full)',
+                background: 'var(--bg-subtle)',
+                color: 'var(--fg-subtle)',
+              }}>
+                {tab.count}
+              </span>
+            </motion.button>
           ))}
         </div>
 
         {/* Tab Content */}
         <div className="p-6">
-          {activeTab === 'requirements' && (
-            <RequirementEditor
-              requirements={editedPlan.requirements}
-              onUpdate={updateRequirement}
-              onAdd={addRequirement}
-              onDelete={deleteRequirement}
-            />
-          )}
-
-          {activeTab === 'features' && (
-            <FeatureEditor
-              features={editedPlan.features}
-              requirements={editedPlan.requirements}
-              onUpdate={updateFeature}
-              onAdd={addFeature}
-              onDelete={deleteFeature}
-            />
-          )}
-
-          {activeTab === 'tasks' && (
-            <TaskEditor
-              tasks={editedPlan.tasks}
-              features={editedPlan.features}
-              onUpdate={updateTask}
-              onAdd={addTask}
-              onDelete={deleteTask}
-            />
-          )}
-        </div>
-
-        {/* Actions */}
-        <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex justify-end space-x-4">
-          <button
-            onClick={handleReject}
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
-          >
-            Reject & Restart
-          </button>
-          <button
-            onClick={handleApprove}
-            disabled={loading}
-            className="px-6 py-2 text-sm font-medium text-white bg-primary-600 border border-transparent rounded-md hover:bg-primary-700 disabled:opacity-50"
-          >
-            {loading ? 'Approving...' : 'Approve & Start Agents'}
-          </button>
+          <AnimatePresence mode="wait">
+            {activeTab === 'requirements' && (
+              <motion.div
+                key="requirements"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={{ duration: 0.3 }}
+              >
+                <RequirementEditor
+                  requirements={editedPlan.requirements}
+                  onUpdate={updateRequirement}
+                  onAdd={addRequirement}
+                  onDelete={deleteRequirement}
+                />
+              </motion.div>
+            )}
+            {activeTab === 'features' && (
+              <motion.div
+                key="features"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={{ duration: 0.3 }}
+              >
+                <FeatureEditor
+                  features={editedPlan.features}
+                  requirements={editedPlan.requirements}
+                  onUpdate={updateFeature}
+                  onAdd={addFeature}
+                  onDelete={deleteFeature}
+                />
+              </motion.div>
+            )}
+            {activeTab === 'tasks' && (
+              <motion.div
+                key="tasks"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={{ duration: 0.3 }}
+              >
+                <TaskEditor
+                  tasks={editedPlan.tasks}
+                  features={editedPlan.features}
+                  onUpdate={updateTask}
+                  onAdd={addTask}
+                  onDelete={deleteTask}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
+
+      {/* Summary Panel */}
+      <motion.div
+        className="glass-panel sticky top-6 p-6 max-h-[calc(100vh-100px)] overflow-y-auto"
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, delay: 0.2 }}
+        style={{ maxWidth: '380px' }}
+      >
+        <div className="space-y-5">
+          <div>
+            <h2 style={{
+              fontSize: 'var(--text-sm)',
+              fontWeight: 600,
+              color: 'var(--fg-muted)',
+              fontFamily: 'var(--font-ui)',
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              marginBottom: 'var(--space-3)',
+            }}>
+              Plan Summary
+            </h2>
+            <div className="space-y-3">
+              <StatRow label="Requirements" value={editedPlan.requirements.length} color="var(--agent-pm)" />
+              <StatRow label="Features" value={editedPlan.features.length} color="var(--agent-architect)" />
+              <StatRow label="Tasks" value={editedPlan.tasks.length} color="var(--agent-developer)" />
+              <StatRow label="Review rounds cap" value={3} color="var(--agent-reviewer)" />
+              <StatRow label="Turn cap" value={15} color="var(--agent-orchestrator)" />
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-[var(--border)]">
+            <h3 style={{
+              fontSize: 'var(--text-sm)',
+              fontWeight: 600,
+              color: 'var(--fg)',
+              fontFamily: 'var(--font-ui)',
+              marginBottom: 'var(--space-2)',
+            }}>
+              What happens next
+            </h3>
+            <ul className="space-y-3 text-sm" style={{ color: 'var(--fg-muted)', fontFamily: 'var(--font-ui)' }}>
+              <li className="flex items-start gap-3">
+                <span style={{ color: 'var(--agent-architect)' }}>●</span>
+                <span>Architect designs the system</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span style={{ color: 'var(--agent-developer)' }}>●</span>
+                <span>Developer writes the code</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span style={{ color: 'var(--agent-reviewer)' }}>●</span>
+                <span>Reviewer finds and fixes issues</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+function LinkButton({ to, children, style }: { to: string; children: React.ReactNode; style?: React.CSSProperties }) {
+  return (
+    <a
+      href={to}
+      className="text-sm font-medium hover:text-[var(--fg)] transition-colors"
+      style={{ color: 'var(--fg-muted)', textDecoration: 'none', ...style }}
+    >
+      {children}
+    </a>
+  );
+}
+
+function StatRow({ label, value, color }: { label: string; value: number; color: string }) {
+  return (
+    <div className="flex justify-between items-center text-sm" style={{ fontFamily: 'var(--font-ui)' }}>
+      <span style={{ color: 'var(--fg-muted)' }}>{label}</span>
+      <span style={{
+        color: color,
+        fontWeight: 600,
+        fontFamily: 'var(--font-mono)',
+        fontSize: 'var(--text-sm)',
+      }}>{value}</span>
     </div>
   );
 }
@@ -245,51 +426,105 @@ function RequirementEditor({
 }) {
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <h3 className="text-lg font-medium text-gray-900">Requirements</h3>
-        <button onClick={onAdd} className="text-sm text-primary-600 hover:text-primary-700">
-          + Add Requirement
-        </button>
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold tracking-tight" style={{
+          color: 'var(--fg)',
+          fontFamily: 'var(--font-ui)',
+        }}>
+          Requirements
+        </h3>
+        <motion.button
+          onClick={onAdd}
+          className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium"
+          style={{
+            background: 'var(--agent-pm-bg)',
+            color: 'var(--agent-pm)',
+            border: '1px solid var(--agent-pm-border)',
+          }}
+          whileHover={{ scale: [1, 1.05, 1] }}
+        >
+          <Plus className="w-4 h-4" />
+          <span style={{ fontFamily: 'var(--font-ui)' }}>Add Requirement</span>
+        </motion.button>
       </div>
       {requirements.length === 0 && (
-        <p className="text-gray-500 text-center py-8">No requirements yet. Click "Add Requirement" to start.</p>
+        <div className="empty-state py-12">
+          <div style={{ color: 'var(--agent-pm)' }}>
+            <FileText className="w-8 h-8" />
+          </div>
+          <h3 style={{ color: 'var(--fg)', fontSize: 'var(--text-lg)', fontWeight: 600, fontFamily: 'var(--font-ui)', marginTop: 'var(--space-4)' }}>
+            No requirements yet
+          </h3>
+          <p style={{ color: 'var(--fg-muted)', fontSize: 'var(--text-sm)', fontFamily: 'var(--font-ui)', marginTop: 'var(--space-2)' }}>
+            Click "Add Requirement" to define what the app should do.
+          </p>
+        </div>
       )}
       {requirements.map((req) => (
-        <div key={req.id} className="border border-gray-200 rounded-lg p-4 space-y-3">
-          <div className="flex items-start justify-between">
-            <div className="flex-1">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+        <motion.div
+          key={req.id}
+          initial={{ opacity: 0, x: -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.3 }}
+          className="group rounded-xl p-4"
+          style={{
+            background: 'var(--bg-elevated)',
+            border: `1px solid ${groupBorder(req.priority)}`,
+          }}
+          whileHover={{ borderColor: 'var(--agent-pm)', boxShadow: '0 0 16px var(--agent-pm-bg)' }}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-2">
+                <Badge label={req.priority} />
+                <span className="text-xs font-mono text-[var(--fg-subtle)]" style={{ fontFamily: 'var(--font-mono)' }}>
+                  {req.id}
+                </span>
+              </div>
               <textarea
                 value={req.description}
                 onChange={(e) => onUpdate(req.id, 'description', e.target.value)}
                 rows={2}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
+                className="w-full text-sm leading-relaxed"
+                style={{
+                  color: 'var(--fg)',
+                  fontFamily: 'var(--font-ui)',
+                  background: 'transparent',
+                  border: 'none',
+                  outline: 'none',
+                  resize: 'vertical',
+                }}
               />
+              <div className="flex items-center gap-4 mt-3 pt-2 border-t border-[var(--border)]">
+                <span className="text-[var(--text-xs)] text-[var(--fg-muted)]" style={{ fontFamily: 'var(--font-ui)' }}>
+                  Priority
+                </span>
+                <select
+                  value={req.priority}
+                  onChange={(e) => onUpdate(req.id, 'priority', e.target.value)}
+                  className="text-xs rounded px-2 py-1"
+                  style={{
+                    background: 'var(--bg)',
+                    border: '1px solid var(--border)',
+                    color: 'var(--fg)',
+                    fontFamily: 'var(--font-ui)',
+                  }}
+                >
+                  <option value="HIGH">High</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="LOW">Low</option>
+                </select>
+              </div>
             </div>
             <button
               onClick={() => onDelete(req.id)}
-              className="ml-4 text-red-500 hover:text-red-700 p-1"
+              className="ml-2 p-1.5 rounded-md text-[var(--fg-muted)] hover:text-[var(--risk-high)] hover:bg-[var(--risk-high-bg)] transition-colors"
               aria-label="Delete requirement"
             >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v10m4-10v10m-10-10h14" />
-              </svg>
+              <Trash2 className="w-4 h-4" />
             </button>
           </div>
-          <div className="flex items-center space-x-4">
-            <label className="text-sm text-gray-700">Priority:</label>
-            <select
-              value={req.priority}
-              onChange={(e) => onUpdate(req.id, 'priority', e.target.value)}
-              className="px-3 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
-            >
-              <option value="HIGH">High</option>
-              <option value="MEDIUM">Medium</option>
-              <option value="LOW">Low</option>
-            </select>
-            <span className="text-xs text-gray-500 font-mono">{req.id}</span>
-          </div>
-        </div>
+        </motion.div>
       ))}
     </div>
   );
@@ -310,70 +545,124 @@ function FeatureEditor({
 }) {
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <h3 className="text-lg font-medium text-gray-900">Features</h3>
-        <button onClick={onAdd} className="text-sm text-primary-600 hover:text-primary-700">
-          + Add Feature
-        </button>
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold tracking-tight" style={{
+          color: 'var(--fg)',
+          fontFamily: 'var(--font-ui)',
+        }}>
+          Features
+        </h3>
+        <motion.button
+          onClick={onAdd}
+          className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium"
+          style={{
+            background: 'var(--agent-architect-bg)',
+            color: 'var(--agent-architect)',
+            border: '1px solid var(--agent-architect-border)',
+          }}
+          whileHover={{ scale: [1, 1.05, 1] }}
+        >
+          <Plus className="w-4 h-4" />
+          <span style={{ fontFamily: 'var(--font-ui)' }}>Add Feature</span>
+        </motion.button>
       </div>
       {features.length === 0 && (
-        <p className="text-gray-500 text-center py-8">No features yet. Click "Add Feature" to start.</p>
+        <div className="empty-state py-12">
+          <div style={{ color: 'var(--agent-architect)' }}>
+            <FileText className="w-8 h-8" />
+          </div>
+          <h3 style={{ color: 'var(--fg)', fontSize: 'var(--text-lg)', fontWeight: 600, fontFamily: 'var(--font-ui)', marginTop: 'var(--space-4)' }}>
+            No features yet
+          </h3>
+          <p style={{ color: 'var(--fg-muted)', fontSize: 'var(--text-sm)', fontFamily: 'var(--font-ui)', marginTop: 'var(--space-2)' }}>
+            Click "Add Feature" to group related requirements.
+          </p>
+        </div>
       )}
       {features.map((feature) => (
-        <div key={feature.id} className="border border-gray-200 rounded-lg p-4 space-y-3">
-          <div className="flex items-start justify-between">
-            <div className="flex-1 space-y-3">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
+        <motion.div
+          key={feature.id}
+          initial={{ opacity: 0, x: -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.3 }}
+          className="group rounded-xl p-4"
+          style={{
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
+          }}
+          whileHover={{ borderColor: 'var(--agent-architect)', boxShadow: '0 0 16px var(--agent-architect-bg)' }}
+        >
+          <div className="flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex-1 min-w-0">
                 <input
                   value={feature.name}
                   onChange={(e) => onUpdate(feature.id, 'name', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  className="text-sm font-medium leading-relaxed"
+                  style={{
+                    color: 'var(--fg)',
+                    fontFamily: 'var(--font-ui)',
+                    background: 'transparent',
+                    border: 'none',
+                    outline: 'none',
+                    width: '100%',
+                  }}
                 />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
                 <textarea
                   value={feature.description}
                   onChange={(e) => onUpdate(feature.id, 'description', e.target.value)}
                   rows={2}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  className="text-sm text-[var(--fg-muted)] leading-relaxed mt-1"
+                  style={{
+                    fontFamily: 'var(--font-ui)',
+                    background: 'transparent',
+                    border: 'none',
+                    outline: 'none',
+                    resize: 'vertical',
+                    width: '100%',
+                  }}
                 />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Linked Requirements</label>
-                <div className="flex flex-wrap gap-2">
-                  {requirements.map((req) => (
-                    <label key={req.id} className="inline-flex items-center">
-                      <input
-                        type="checkbox"
-                        checked={feature.requirements.includes(req.id)}
-                        onChange={(e) => {
-                          const newReqs = e.target.checked
-                            ? [...feature.requirements, req.id]
-                            : feature.requirements.filter((r: string) => r !== req.id);
-                          onUpdate(feature.id, 'requirements', newReqs);
-                        }}
-                        className="mr-2 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                      />
-                      <span className="text-sm text-gray-700">{req.description.slice(0, 50)}...</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
+              <button
+                onClick={() => onDelete(feature.id)}
+                className="p-1.5 rounded-md text-[var(--fg-muted)] hover:text-[var(--risk-high)] hover:bg-[var(--risk-high-bg)] transition-colors"
+                aria-label="Delete feature"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
             </div>
-            <button
-              onClick={() => onDelete(feature.id)}
-              className="ml-4 text-red-500 hover:text-red-700 p-1"
-              aria-label="Delete feature"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v10m4-10v10m-10-10h14" />
-              </svg>
-            </button>
+            <div className="flex flex-wrap gap-2">
+              {requirements.map((req) => (
+                <label key={req.id} className="inline-flex items-center gap-1.5 cursor-pointer" style={{ fontFamily: 'var(--font-ui)' }}>
+                  <input
+                    type="checkbox"
+                    checked={feature.requirements.includes(req.id)}
+                    onChange={(e) => {
+                      const newReqs = e.target.checked
+                        ? [...feature.requirements, req.id]
+                        : feature.requirements.filter((r) => r !== req.id);
+                      onUpdate(feature.id, 'requirements', newReqs);
+                    }}
+                    className="rounded border-[var(--border)] text-[var(--agent-pm)] focus:ring-[var(--agent-pm)]"
+                    style={{
+                      width: '14px',
+                      height: '14px',
+                      background: 'var(--bg)',
+                    }}
+                  />
+                  <span className="text-xs text-[var(--fg-subtle)]">
+                    {req.description.slice(0, 40)}…
+                  </span>
+                </label>
+              ))}
+              {feature.requirements.length === 0 && (
+                <span className="text-[var(--text-xs)] text-[var(--fg-subtle)] italic" style={{ fontFamily: 'var(--font-ui)' }}>
+                  No requirements linked
+                </span>
+              )}
+            </div>
           </div>
-          <span className="text-xs text-gray-500 font-mono">{feature.id}</span>
-        </div>
+        </motion.div>
       ))}
     </div>
   );
@@ -394,78 +683,171 @@ function TaskEditor({
 }) {
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <h3 className="text-lg font-medium text-gray-900">Tasks</h3>
-        <button onClick={onAdd} className="text-sm text-primary-600 hover:text-primary-700">
-          + Add Task
-        </button>
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold tracking-tight" style={{
+          color: 'var(--fg)',
+          fontFamily: 'var(--font-ui)',
+        }}>
+          Tasks
+        </h3>
+        <motion.button
+          onClick={onAdd}
+          className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium"
+          style={{
+            background: 'var(--agent-developer-bg)',
+            color: 'var(--agent-developer)',
+            border: '1px solid var(--agent-developer-border)',
+          }}
+          whileHover={{ scale: [1, 1.05, 1] }}
+        >
+          <Plus className="w-4 h-4" />
+          <span style={{ fontFamily: 'var(--font-ui)' }}>Add Task</span>
+        </motion.button>
       </div>
       {tasks.length === 0 && (
-        <p className="text-gray-500 text-center py-8">No tasks yet. Click "Add Task" to start.</p>
+        <div className="empty-state py-12">
+          <div style={{ color: 'var(--agent-developer)' }}>
+            <FileText className="w-8 h-8" />
+          </div>
+          <h3 style={{ color: 'var(--fg)', fontSize: 'var(--text-lg)', fontWeight: 600, fontFamily: 'var(--font-ui)', marginTop: 'var(--space-4)' }}>
+            No tasks yet
+          </h3>
+          <p style={{ color: 'var(--fg-muted)', fontSize: 'var(--text-sm)', fontFamily: 'var(--font-ui)', marginTop: 'var(--space-2)' }}>
+            Click "Add Task" to define implementation work.
+          </p>
+        </div>
       )}
       {tasks.map((task) => (
-        <div key={task.id} className="border border-gray-200 rounded-lg p-4 space-y-3">
-          <div className="flex items-start justify-between">
-            <div className="flex-1 space-y-3">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Title</label>
+        <motion.div
+          key={task.id}
+          initial={{ opacity: 0, x: -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.3 }}
+          className="group rounded-xl p-4"
+          style={{
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
+          }}
+          whileHover={{ borderColor: 'var(--agent-developer)', boxShadow: '0 0 16px var(--agent-developer-bg)' }}
+        >
+          <div className="flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex-1 min-w-0">
                 <input
                   value={task.title}
                   onChange={(e) => onUpdate(task.id, 'title', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  className="text-sm font-medium leading-relaxed"
+                  style={{
+                    color: 'var(--fg)',
+                    fontFamily: 'var(--font-ui)',
+                    background: 'transparent',
+                    border: 'none',
+                    outline: 'none',
+                    width: '100%',
+                  }}
                 />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
                 <textarea
                   value={task.description}
                   onChange={(e) => onUpdate(task.id, 'description', e.target.value)}
                   rows={2}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  className="text-sm text-[var(--fg-muted)] leading-relaxed mt-1"
+                  style={{
+                    fontFamily: 'var(--font-ui)',
+                    background: 'transparent',
+                    border: 'none',
+                    outline: 'none',
+                    resize: 'vertical',
+                    width: '100%',
+                  }}
                 />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Feature</label>
-                  <select
-                    value={task.featureId}
-                    onChange={(e) => onUpdate(task.id, 'featureId', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  >
-                    {features.map((f) => (
-                      <option key={f.id} value={f.id}>{f.name}</option>
-                    ))}
-                  </select>
+                <div className="grid grid-cols-2 gap-4 mt-3 pt-2 border-t border-[var(--border)]">
+                  <div>
+                    <label className="block text-[var(--text-xs)] text-[var(--fg-muted)] mb-1" style={{ fontFamily: 'var(--font-ui)' }}>
+                      Feature
+                    </label>
+                    <select
+                      value={task.featureId}
+                      onChange={(e) => onUpdate(task.id, 'featureId', e.target.value)}
+                      className="text-xs rounded px-2 py-1 w-full"
+                      style={{
+                        background: 'var(--bg)',
+                        border: '1px solid var(--border)',
+                        color: 'var(--fg)',
+                        fontFamily: 'var(--font-ui)',
+                      }}
+                    >
+                      {features.map((f) => (
+                        <option key={f.id} value={f.id}>{f.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[var(--text-xs)] text-[var(--fg-muted)] mb-1" style={{ fontFamily: 'var(--font-ui)' }}>
+                      Type
+                    </label>
+                    <select
+                      value={task.type}
+                      onChange={(e) => onUpdate(task.id, 'type', e.target.value)}
+                      className="text-xs rounded px-2 py-1 w-full"
+                      style={{
+                        background: 'var(--bg)',
+                        border: '1px solid var(--border)',
+                        color: 'var(--fg)',
+                        fontFamily: 'var(--font-ui)',
+                      }}
+                    >
+                      <option value="FRONTEND">Frontend</option>
+                      <option value="BACKEND">Backend</option>
+                      <option value="DATABASE">Database</option>
+                      <option value="API">API</option>
+                      <option value="CONFIG">Config</option>
+                    </select>
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
-                  <select
-                    value={task.type}
-                    onChange={(e) => onUpdate(task.id, 'type', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  >
-                    <option value="FRONTEND">Frontend</option>
-                    <option value="BACKEND">Backend</option>
-                    <option value="DATABASE">Database</option>
-                    <option value="API">API</option>
-                    <option value="CONFIG">Config</option>
-                  </select>
-                </div>
               </div>
+              <button
+                onClick={() => onDelete(task.id)}
+                className="p-1.5 rounded-md text-[var(--fg-muted)] hover:text-[var(--risk-high)] hover:bg-[var(--risk-high-bg)] transition-colors"
+                aria-label="Delete task"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
             </div>
-            <button
-              onClick={() => onDelete(task.id)}
-              className="ml-4 text-red-500 hover:text-red-700 p-1"
-              aria-label="Delete task"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v10m4-10v10m-10-10h14" />
-              </svg>
-            </button>
           </div>
-          <span className="text-xs text-gray-500 font-mono">{task.id}</span>
-        </div>
+        </motion.div>
       ))}
     </div>
   );
+}
+
+function Badge({ label }: { label: string }) {
+  const variants: Record<string, { bg: string; color: string; border: string }> = {
+    HIGH: { bg: 'var(--risk-high-bg)', color: 'var(--risk-high)', border: 'var(--risk-high-border)' },
+    MEDIUM: { bg: 'var(--risk-medium-bg)', color: 'var(--risk-medium)', border: 'var(--risk-medium-border)' },
+    LOW: { bg: 'var(--risk-low-bg)', color: 'var(--risk-low)', border: 'var(--risk-low-border)' },
+  };
+  const v = variants[label];
+  return (
+    <span style={{
+      fontSize: 'var(--text-xs)',
+      fontWeight: 600,
+      fontFamily: 'var(--font-ui)',
+      padding: '1px 8px',
+      borderRadius: 'var(--radius-full)',
+      border: `1px solid ${v.border}`,
+      background: v.bg,
+      color: v.color,
+    }}>
+      {label}
+    </span>
+  );
+}
+
+function groupBorder(priority: string) {
+  const map: Record<string, string> = {
+    HIGH: 'var(--risk-high)',
+    MEDIUM: 'var(--risk-medium)',
+    LOW: 'var(--risk-low)',
+  };
+  return map[priority] || 'var(--border)';
 }

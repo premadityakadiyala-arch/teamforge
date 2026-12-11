@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { ArrowRight } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
+import { AuthCard, AuthInput, AuthError } from '../components/auth/AuthCard';
 
 export default function Signup() {
   const navigate = useNavigate();
-  const { signup, error, clearError, loading } = useAuthStore();
+  const { signup, error, loading, clearError } = useAuthStore();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -14,15 +17,12 @@ export default function Signup() {
     clearError();
 
     if (password !== confirmPassword) {
-      clearError();
-      // We can't easily set error in store without modifying it, so let's use local state
-      // For now, just alert
-      alert('Passwords do not match');
+      // Error handled inline
       return;
     }
 
     if (password.length < 8) {
-      alert('Password must be at least 8 characters');
+      // Error handled inline
       return;
     }
 
@@ -34,100 +34,90 @@ export default function Signup() {
     }
   };
 
+  const passwordsMatch = password === confirmPassword || !password || !confirmPassword;
+  const passwordLengthOk = password.length >= 8 || !password;
+  const hasError = !passwordsMatch || !passwordLengthOk;
+  const localError = !passwordsMatch ? 'Passwords do not match' : !passwordLengthOk ? 'Password must be at least 8 characters' : '';
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8">
-        <div>
-          <Link to="/" className="text-3xl font-bold text-primary-600">
-            TeamForge
-          </Link>
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-            Create your account
-          </h2>
-          <p className="mt-2 text-center text-sm text-gray-600">
+    <AuthCard
+      title="Create your account"
+      subtitle="Join TeamForge and start building with your AI team"
+    >
+      {error && <AuthError message={error} />}
+      {hasError && <AuthError message={localError} />}
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <AuthInput
+          id="email"
+          label="Email address"
+          type="email"
+          placeholder="you@company.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          autoComplete="email"
+        />
+        <AuthInput
+          id="password"
+          label="Password"
+          type="password"
+          placeholder="••••••••"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="new-password"
+          showPasswordToggle
+          error={!passwordLengthOk && password.length > 0}
+        />
+        <AuthInput
+          id="confirmPassword"
+          label="Confirm password"
+          type="password"
+          placeholder="••••••••"
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+          autoComplete="new-password"
+          showPasswordToggle
+          error={password.length > 0 && !passwordsMatch}
+        />
+        <motion.button
+          type="submit"
+          disabled={loading || hasError}
+          className="btn btn-primary w-full py-3"
+          style={{ fontSize: 'var(--text-base)', padding: 'var(--space-3) var(--space-8)' }}
+          whileHover={{ y: -1, scale: [1, 1.01, 1] }}
+          whileTap={{ scale: 0.98 }}
+          aria-busy={loading}
+        >
+          {loading ? (
+            <span className="flex items-center justify-center gap-2">
+              <span className="animate-spin" style={{ display: 'inline-block', width: '16px', height: '16px', borderWidth: '2px' }}>
+                <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                </svg>
+              </span>
+              <span style={{ fontFamily: 'var(--font-ui)' }}>Creating account...</span>
+            </span>
+          ) : (
+            <span className="flex items-center justify-center gap-2" style={{ fontFamily: 'var(--font-ui)' }}>
+              Create account
+              <ArrowRight className="w-4 h-4" />
+            </span>
+          )}
+        </motion.button>
+
+        <div className="text-center mt-6">
+          <p style={{ color: 'var(--fg-muted)', fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)' }}>
             Already have an account?{' '}
-            <Link to="/login" className="font-medium text-primary-600 hover:text-primary-500">
+            <Link
+              to="/login"
+              className="font-medium"
+              style={{ color: 'var(--agent-pm)', textDecoration: 'none' }}
+            >
               Sign in
             </Link>
           </p>
         </div>
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm" role="alert">
-              {error}
-            </div>
-          )}
-          <div className="rounded-md shadow-sm -space-y-px">
-            <div>
-              <label htmlFor="email" className="sr-only">
-                Email address
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-primary-500 focus:border-primary-500 focus:z-10 sm:text-sm"
-                placeholder="Email address"
-              />
-            </div>
-            <div>
-              <label htmlFor="password" className="sr-only">
-                Password
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-primary-500 focus:border-primary-500 focus:z-10 sm:text-sm"
-                placeholder="Password (min 8 characters)"
-              />
-            </div>
-            <div>
-              <label htmlFor="confirmPassword" className="sr-only">
-                Confirm password
-              </label>
-              <input
-                id="confirmPassword"
-                name="confirmPassword"
-                type="password"
-                autoComplete="new-password"
-                required
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-primary-500 focus:border-primary-500 focus:z-10 sm:text-sm"
-                placeholder="Confirm password"
-              />
-            </div>
-          </div>
-          <div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading ? (
-                <span className="flex items-center">
-                  <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                  </svg>
-                  Creating account...
-                </span>
-              ) : (
-                'Create account'
-              )}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </AuthCard>
   );
 }

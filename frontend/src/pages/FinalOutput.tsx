@@ -1,31 +1,80 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  FileText,
+  Folder,
+  Download,
+  AlertTriangle,
+  Code,
+  ChevronRight,
+} from 'lucide-react';
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { useRunStore } from '../store/runStore';
-import type { WorkspaceTree } from '@shared/types';
+import type { WorkspaceTree, WorkspaceFile, ReviewIssue } from '@shared/types';
 import { api } from '../services/api';
+
+const FILE_ICONS: Record<string, React.ReactNode> = {
+  ts: <Code className="w-4 h-4" />,
+  tsx: <Code className="w-4 h-4" />,
+  js: <Code className="w-4 h-4" />,
+  jsx: <Code className="w-4 h-4" />,
+  json: <FileText className="w-4 h-4" />,
+  css: <Code className="w-4 h-4" />,
+  html: <Code className="w-4 h-4" />,
+  md: <FileText className="w-4 h-4" />,
+  py: <Code className="w-4 h-4" />,
+  default: <FileText className="w-4 h-4" />,
+};
+
+const getFileIcon = (path: string): React.ReactNode => {
+  const ext = path.split('.').pop()?.toLowerCase() || '';
+  return FILE_ICONS[ext] || FILE_ICONS.default;
+};
+
+const getLanguage = (path: string): string => {
+  const ext = path.split('.').pop()?.toLowerCase() || '';
+  const map: Record<string, string> = {
+    ts: 'typescript',
+    tsx: 'tsx',
+    js: 'javascript',
+    jsx: 'jsx',
+    json: 'json',
+    css: 'css',
+    html: 'html',
+    md: 'markdown',
+    py: 'python',
+  };
+  return map[ext] || 'text';
+};
 
 export default function FinalOutput() {
   const { runId } = useParams<{ runId: string }>();
-  const navigate = useNavigate();
-  const { currentRun, getRun, fileTree, selectedFile, setSelectedFile, setFileTree, error, clearError } = useRunStore();
+  const {
+    currentRun,
+    getRun,
+    error,
+    clearError,
+  } = useRunStore();
 
+  const [selectedFile, setSelectedFile] = useState<WorkspaceFile | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [copied, setCopied] = useState(false);
 
+  const unresolvedIssues: ReviewIssue[] = (currentRun as any)?.unresolvedIssues ?? [];
+  const fileCount = (currentRun as any)?.fileCount ?? 0;
+  const turnCount = currentRun?.currentTurn ?? 0;
+  const reviewRoundCount = currentRun?.reviewRounds ?? 0;
   useEffect(() => {
     if (runId) {
       clearError();
-      getRun(runId).then(async (run) => {
-        if (run.workspacePath) {
-          try {
-            const { data } = await api.get(`/runs/${runId}/workspace/tree`);
-            setFileTree(data.tree);
-          } catch {
-            // Ignore errors
-          }
-        }
-      });
+      getRun(runId);
     }
-  }, [runId, getRun, clearError, setFileTree]);
+  }, [runId, getRun, clearError]);
 
   const handleDownloadZip = async () => {
     if (!runId) return;
@@ -44,35 +93,44 @@ export default function FinalOutput() {
       window.URL.revokeObjectURL(url);
     } catch (err) {
       console.error('Failed to download zip:', err);
-      alert('Failed to download zip file');
     } finally {
       setDownloading(false);
     }
   };
 
   const handleViewFile = async (file: WorkspaceTree) => {
-    if (file.type === 'file') {
-      try {
-        const { data } = await api.get(`/runs/${runId}/workspace/file`, {
-          params: { path: file.path },
-        });
-        setSelectedFile({ path: file.path, content: data.content, size: data.size });
-      } catch (err) {
-        console.error('Failed to load file:', err);
-      }
+    if (file.type !== 'file') return;
+    try {
+      const { data } = await api.get(`/runs/${runId}/workspace/file`, {
+        params: { path: file.path },
+      });
+      setSelectedFile({ path: file.path, content: data.content, size: data.size });
+    } catch (err) {
+      console.error('Failed to load file:', err);
     }
   };
 
+  const handleCopy = () => {
+    if (!selectedFile) return;
+    navigator.clipboard.writeText(selectedFile.content);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   const renderFileTree = (nodes: WorkspaceTree[], depth = 0): React.ReactNode => (
-    <ul className="space-y-1">
+    <ul className="space-y-1" style={{ paddingLeft: depth * 16 }}>
       {nodes.map((node) => (
         <li key={node.path}>
           {node.type === 'folder' ? (
-            <div className="flex items-center space-x-2">
-              <span className="text-gray-500">📁</span>
-              <span className="font-medium text-gray-900">{node.name}</span>
+            <div className="flex items-center space-x-2 cursor-pointer select-none" onClick={(e) => {
+              e.stopPropagation();
+            }}>
+              <Folder className="w-4 h-4" style={{ color: 'var(--agent-architect)' }} />
+              <span className="text-sm font-medium" style={{ color: 'var(--fg)', fontFamily: 'var(--font-ui)' }}>
+                {node.name}
+              </span>
               {node.children && (
-                <div className="ml-4 border-l border-gray-200 pl-2">
+                <div className="ml-4 border-l border-[var(--border)] pl-2 mt-1">
                   {renderFileTree(node.children, depth + 1)}
                 </div>
               )}
@@ -80,16 +138,21 @@ export default function FinalOutput() {
           ) : (
             <button
               onClick={() => handleViewFile(node)}
-              className={`w-full flex items-center space-x-2 px-2 py-1 rounded text-sm transition-colors ${
-                selectedFile?.path === node.path
-                  ? 'bg-primary-50 text-primary-700'
-                  : 'text-gray-700 hover:bg-gray-100'
-              }`}
+              className="w-full flex items-center space-x-2 px-2 py-1 rounded text-sm transition-colors group"
+              style={{
+                color: selectedFile?.path === node.path ? 'var(--agent-pm)' : 'var(--fg)',
+                backgroundColor: selectedFile?.path === node.path ? 'var(--agent-pm-bg)' : 'transparent',
+                border: selectedFile?.path === node.path ? `1px solid var(--agent-pm-border)` : 'none',
+              }}
             >
-              <span className="text-gray-500">📄</span>
-              <span className="font-mono truncate">{node.name}</span>
+              {getFileIcon(node.name)}
+              <span className="text-xs font-mono truncate" style={{ fontFamily: 'var(--font-mono)' }}>
+                {node.name}
+              </span>
               {node.size && (
-                <span className="text-xs text-gray-400 ml-auto">{(node.size / 1024).toFixed(1)} KB</span>
+                <span className="text-[10px] text-[var(--fg-subtle)] ml-auto" style={{ fontFamily: 'var(--font-mono)' }}>
+                  {(node.size / 1024).toFixed(1)} KB
+                </span>
               )}
             </button>
           )}
@@ -99,140 +162,377 @@ export default function FinalOutput() {
   );
 
   if (!runId) {
-    return <div className="text-center py-12">Loading...</div>;
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <span style={{ color: 'var(--fg-muted)', fontFamily: 'var(--font-ui)' }}>Loading run…</span>
+      </div>
+    );
   }
 
   return (
-    <div className="max-w-7xl mx-auto">
-      <div className="mb-8 flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Project Complete</h1>
-          <p className="text-gray-600">
-            Your AI software team has delivered the project. Review the files and download the zip.
+    <div className="page container" style={{ maxWidth: 'var(--container-xl)' }}>
+      {/* Header */}
+      <motion.div
+        className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-8"
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+      >
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{
+              background: 'var(--risk-low-bg)',
+              boxShadow: 'var(--risk-low-glow)',
+            }}>
+              <CheckCircle2 className="w-6 h-6" style={{ color: 'var(--risk-low)' }} />
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight" style={{
+              color: 'var(--fg)',
+              fontFamily: 'var(--font-ui)',
+              lineHeight: 'var(--leading-tight)',
+            }}>
+              Project Complete
+            </h1>
+          </div>
+          <p style={{
+            color: 'var(--fg-muted)',
+            fontSize: 'var(--text-base)',
+            fontFamily: 'var(--font-ui)',
+            maxWidth: 'var(--container-md)',
+          }}>
+            Your AI software team has delivered the project. Review the files below and download the complete codebase.
           </p>
         </div>
-        <button
-          onClick={handleDownloadZip}
-          disabled={downloading}
-          className="px-6 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-700 disabled:opacity-50 flex items-center space-x-2"
-        >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-          </svg>
-          <span>{downloading ? 'Downloading...' : 'Download ZIP'}</span>
-        </button>
-      </div>
-
-      {error && (
-        <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm" role="alert">
-          {error}
+        <div className="flex items-center gap-3">
+          <motion.button
+            onClick={handleDownloadZip}
+            disabled={downloading}
+            className="btn btn-primary px-6 py-3"
+            style={{ fontSize: 'var(--text-base)', padding: 'var(--space-3) var(--space-8)' }}
+            whileHover={{ y: -1, scale: [1, 1.01, 1] }}
+            whileTap={{ scale: 0.98 }}
+            aria-busy={downloading}
+          >
+            <Download className="w-4 h-4 mr-2" />
+            <span style={{ fontFamily: 'var(--font-ui)' }}>
+              {downloading ? 'Downloading…' : 'Download ZIP'}
+            </span>
+          </motion.button>
         </div>
+      </motion.div>
+
+      {/* Stats Row */}
+      <motion.div
+        className="flex gap-4 mb-8"
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, delay: 0.1 }}
+      >
+        <StatCard
+          label="Files Created"
+          value={fileCount}
+          icon={<FileText className="w-5 h-5" />}
+          color="var(--agent-developer)"
+        />
+        <StatCard
+          label="Turns Used"
+          value={`${turnCount} / 15`}
+          icon={<Clock className="w-5 h-5" />}
+          color="var(--agent-orchestrator)"
+        />
+        <StatCard
+          label="Review Rounds"
+          value={`${reviewRoundCount} / 3`}
+          icon={<LayersIcon className="w-5 h-5" />}
+          color="var(--agent-reviewer)"
+        />
+        <StatCard
+          label="Status"
+          value="Complete"
+          icon={<CheckCircle2 className="w-5 h-5" />}
+          color="var(--risk-low)"
+        />
+      </motion.div>
+
+      {/* Error */}
+      {error && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2 }}
+          className="mb-6 rounded-xl p-4"
+          style={{
+            background: 'var(--risk-high-bg)',
+            border: '1px solid var(--risk-high-border)',
+            color: 'var(--risk-high)',
+            fontSize: 'var(--text-sm)',
+            fontFamily: 'var(--font-ui)',
+          }}
+          role="alert"
+        >
+          {error}
+        </motion.div>
       )}
 
-      {/* Summary */}
-      <div className="mb-8 bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <h2 className="text-xl font-semibold text-gray-900 mb-4">Summary</h2>
-        <div className="prose max-w-none text-gray-700">
-          {currentRun?.summary ? (
-            <div className="whitespace-pre-wrap">{currentRun.summary}</div>
-          ) : (
-            <p className="text-gray-500">No summary available.</p>
-          )}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* File Tree */}
-        <div className="lg:col-span-1">
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden h-full">
-            <div className="p-4 border-b border-gray-200 bg-gray-50">
-              <h3 className="text-lg font-semibold text-gray-900">File Tree</h3>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left: File Tree */}
+        <div className="lg:col-span-3 space-y-6">
+          <section className="elevated-card p-5">
+            <div className="flex items-center gap-2 mb-4">
+              <Folder className="w-4 h-4" style={{ color: 'var(--agent-architect)' }} />
+              <h2 className="text-sm font-semibold tracking-tight" style={{
+                color: 'var(--fg)',
+                fontFamily: 'var(--font-ui)',
+              }}>
+                Project Files
+              </h2>
             </div>
-            <div className="p-4 overflow-y-auto max-h-[600px]">
-              {fileTree ? (
-                renderFileTree([fileTree])
+            <div className="overflow-y-auto max-h-[calc(100vh-220px)]">
+              {currentRun?.workspacePath ? (
+                renderFileTree([{
+                  name: 'Project Root',
+                  path: currentRun.workspacePath,
+                  type: 'folder',
+                  children: [],
+                } as WorkspaceTree])
               ) : (
-                <div className="text-center py-8 text-gray-500">
-                  <svg className="mx-auto h-12 w-12 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                  </svg>
-                  <p className="mt-2">No files generated yet</p>
+                <div className="empty-state py-8 text-center">
+                  <div style={{ opacity: 0.4 }}>
+                    <Folder className="w-10 h-10" />
+                  </div>
+                  <p style={{ color: 'var(--fg-muted)', fontSize: 'var(--text-sm)', fontFamily: 'var(--font-ui)', marginTop: 'var(--space-4)' }}>
+                    No file tree available
+                  </p>
                 </div>
               )}
             </div>
-          </div>
+          </section>
         </div>
 
-        {/* Code Viewer */}
-        <div className="lg:col-span-2">
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden h-full">
-            {selectedFile ? (
-              <>
-                <div className="p-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <span className="text-gray-500">📄</span>
-                    <span className="font-mono text-gray-900">{selectedFile.path}</span>
-                    <span className="text-xs text-gray-500">({(selectedFile.size / 1024).toFixed(1)} KB)</span>
-                  </div>
-                </div>
-                <div className="h-[500px] overflow-auto p-4">
-                  <pre className="text-sm font-mono text-gray-900 bg-gray-900 text-gray-100 p-4 rounded-lg overflow-x-auto">
-                    <code>{selectedFile.content}</code>
-                  </pre>
-                </div>
-              </>
-            ) : (
-              <div className="h-[500px] flex items-center justify-center">
-                <div className="text-center text-gray-500">
-                  <svg className="mx-auto h-16 w-16 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                  </svg>
-                  <p className="mt-4 text-lg">Select a file to view its contents</p>
-                </div>
+        {/* Right: Code Viewer */}
+        <div className="lg:col-span-9">
+          <section className="elevated-card flex flex-col h-[calc(100vh-220px)]">
+            <div className="p-4 border-b border-[var(--border)] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {selectedFile ? getFileIcon(selectedFile.path) : <FileText className="w-4 h-4" style={{ color: 'var(--fg-muted)' }} />}
+                <span className="text-sm font-medium truncate max-w-[200px]" style={{
+                  color: 'var(--fg)',
+                  fontFamily: 'var(--font-ui)',
+                }}>
+                  {selectedFile?.path || 'Select a file'}
+                </span>
               </div>
-            )}
-          </div>
+              <div className="flex items-center gap-2">
+                {selectedFile && (
+                  <motion.button
+                    onClick={handleCopy}
+                    className="p-2 rounded-md text-[var(--fg-muted)] hover:text-[var(--fg)] hover:bg-[var(--bg-hover)] transition-colors"
+                    title="Copy to clipboard"
+                  >
+                    {copied ? (
+                      <CheckCircle2 className="w-4 h-4" style={{ color: 'var(--risk-low)' }} />
+                    ) : (
+                      <Code className="w-4 h-4" />
+                    )}
+                  </motion.button>
+                )}
+                <button
+                  className="p-2 rounded-md text-[var(--fg-muted)] hover:text-[var(--fg)] hover:bg-[var(--bg-hover)] transition-colors"
+                  title="Expand"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-hidden flex flex-col">
+              {selectedFile ? (
+                <div className="flex-1 overflow-auto relative">
+                  <div className="flex items-center gap-2 px-3 py-1 bg-[var(--bg)] border-b border-[var(--border)] text-xs">
+                    <span className="w-3 h-3 rounded-full bg-[var(--risk-high)]" />
+                    <span className="w-3 h-3 rounded-full bg-[var(--risk-medium)]" />
+                    <span className="w-3 h-3 rounded-full bg-[var(--risk-low)]" />
+                    <span className="ml-auto text-[var(--fg-subtle)] font-mono">{getLanguage(selectedFile.path)}</span>
+                  </div>
+                  <SyntaxHighlighter
+                    language={getLanguage(selectedFile.path)}
+                    style={vscDarkPlus}
+                    customStyle={{
+                      padding: 'var(--space-4)',
+                      fontSize: '12px',
+                      lineHeight: '1.5',
+                      fontFamily: 'var(--font-mono)',
+                      background: 'transparent',
+                      border: 'none',
+                      color: 'var(--fg)',
+                    }}
+                    showLineNumbers
+                  >
+                    {selectedFile.content}
+                  </SyntaxHighlighter>
+                </div>
+              ) : (
+                <div className="flex-1 flex flex-col items-center justify-center py-20 text-center">
+                  <div style={{ opacity: 0.3 }}>
+                    <Code className="w-16 h-16" />
+                  </div>
+                  <h3 style={{ color: 'var(--fg)', fontSize: 'var(--text-lg)', fontWeight: 600, fontFamily: 'var(--font-ui)', marginTop: 'var(--space-4)' }}>
+                    Select a file to view
+                  </h3>
+                  <p style={{ color: 'var(--fg-muted)', fontSize: 'var(--text-sm)', fontFamily: 'var(--font-ui)', marginTop: 'var(--space-2)' }}>
+                    Click any file in the tree to open it in the viewer.
+                  </p>
+                </div>
+              )}
+            </div>
+          </section>
         </div>
       </div>
 
       {/* Unresolved Issues */}
-      {(currentRun as any)?.unresolvedIssues && (currentRun as any).unresolvedIssues.length > 0 && (
-        <div className="mt-8 bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center">
-            <span className="mr-2 text-amber-500">⚠️</span> What Still Needs Attention
-          </h2>
-          <ul className="space-y-3">
-            {((currentRun as any).unresolvedIssues as any[]).map((issue, index) => (
-              <li key={index} className="bg-amber-50 border border-amber-200 rounded-lg p-4">
-                <div className="flex items-start space-x-3">
-                  <span className="text-amber-500">⚠️</span>
-                  <div className="flex-1">
-                    <p className="font-medium text-amber-800">{issue.file}:{issue.line}</p>
-                    <p className="text-amber-700 mt-1">{issue.problem}</p>
-                    <p className="text-sm text-amber-600 mt-1">Suggested: {issue.suggestedFix}</p>
+      {unresolvedIssues.length > 0 && (
+        <motion.div
+          className="mt-8"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+        >
+          <section className="elevated-card overflow-hidden">
+            <div className="p-5 border-b border-[var(--border)] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-5 h-5" style={{ color: 'var(--risk-medium)' }} />
+                <h2 className="text-sm font-semibold tracking-tight" style={{
+                  color: 'var(--fg)',
+                  fontFamily: 'var(--font-ui)',
+                }}>
+                  What Still Needs Attention
+                </h2>
+              </div>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{
+                background: 'var(--risk-medium-bg)',
+                color: 'var(--risk-medium)',
+                border: '1px solid var(--risk-medium-border)',
+                fontFamily: 'var(--font-ui)',
+              }}>
+                {unresolvedIssues.length} issue{unresolvedIssues.length !== 1 ? 's' : ''}
+              </span>
+            </div>
+            <div className="divide-y divide-[var(--border)]">
+              {unresolvedIssues.map((issue) => (
+                <div key={`${issue.file}:${issue.line}`} className="p-4">
+                  <div className="flex items-start gap-3 mb-2">
+                    <div className="flex items-center gap-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider" style={{
+                        color: issue.severity === 'error' ? 'var(--risk-high)' : 'var(--risk-medium)',
+                        fontFamily: 'var(--font-ui)',
+                      }}>
+                        {issue.severity.toUpperCase()}
+                      </span>
+                    </div>
+                    <div className="ml-auto flex items-center gap-2">
+                      <span className="text-[10px] font-mono text-[var(--fg-subtle)]" style={{ fontFamily: 'var(--font-mono)' }}>
+                        {issue.file}:{issue.line}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-sm text-[var(--fg)] mb-2" style={{ fontFamily: 'var(--font-ui)' }}>
+                    {issue.problem}
+                  </p>
+                  <div className="p-3 rounded-md bg-[var(--bg-subtle)] border border-[var(--border)]">
+                    <div className="flex items-start gap-2 mb-1">
+                      <span className="text-[10px] font-bold text-[var(--fg-muted)] w-16" style={{ fontFamily: 'var(--font-mono)' }}>
+                        Suggested Fix
+                      </span>
+                      <p className="text-xs text-[var(--fg)] leading-relaxed" style={{ fontFamily: 'var(--font-mono)' }}>
+                        {issue.suggestedFix}
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </li>
-            ))}
-          </ul>
-        </div>
+              ))}
+            </div>
+          </section>
+        </motion.div>
       )}
 
-      {/* Navigation */}
-      <div className="mt-8 flex justify-between">
-        <button
-          onClick={() => navigate('/')}
-          className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
-        >
-          ← New Project
-        </button>
-        <button
-          onClick={() => navigate('/history')}
-          className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
-        >
-          View History
-        </button>
+      {/* Footer Navigation */}
+      <footer className="mt-8 page-footer container glass-panel">
+        <div className="flex justify-center gap-4">
+          <Link
+            to="/"
+            className="btn btn-ghost px-6 py-3"
+            style={{ minWidth: '140px', fontFamily: 'var(--font-ui)' }}
+          >
+            <ChevronRight className="w-4 h-4 mr-2" style={{ transform: 'rotate(180deg)' }} />
+            New Project
+          </Link>
+          <Link
+            to="/history"
+            className="btn btn-ghost px-6 py-3"
+            style={{ minWidth: '140px', fontFamily: 'var(--font-ui)' }}
+          >
+            View History <ArrowRight className="w-4 h-4 ml-2" />
+          </Link>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+function StatCard({ label, value, icon, color }: {
+  label: string;
+  value: string | number;
+  icon: React.ReactNode;
+  color: string;
+}) {
+  return (
+    <div className="flex items-center gap-3 px-4 py-3 rounded-xl" style={{
+      background: 'var(--bg-elevated)',
+      border: '1px solid var(--border)',
+      boxShadow: 'var(--shadow-sm)',
+    }}>
+      <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{
+        background: `${color}20`,
+        color,
+        boxShadow: `0 0 12px ${color}40`,
+      }}>
+        {icon}
+      </div>
+      <div>
+        <p className="text-[10px] font-bold uppercase tracking-wider" style={{
+          color: 'var(--fg-muted)',
+          fontFamily: 'var(--font-ui)',
+        }}>
+          {label}
+        </p>
+        <p className="text-base font-semibold tabular-nums" style={{
+          color: 'var(--fg)',
+          fontFamily: 'var(--font-ui)',
+        }}>
+          {value}
+        </p>
       </div>
     </div>
+  );
+}
+
+function LayersIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={20}
+      height={20}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <polygon points="12 2 2 7 12 12 22 7 12 2" />
+      <polyline points="2 17 12 22 22 17" />
+      <polyline points="2 12 12 17 22 12" />
+    </svg>
   );
 }

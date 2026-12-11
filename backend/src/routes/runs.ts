@@ -7,6 +7,8 @@ import { asyncHandler, AppError } from '../middleware/errorHandler.js';
 import { config } from '../config/index.js';
 import type { Run, PlanOutput } from '@shared/types';
 import { RunStatus } from '@shared/types';
+import { sseBroadcaster } from '../services/sse.js';
+import { startOrchestrator } from '../orchestrator/index.js';
 
 const router = Router();
 
@@ -135,7 +137,14 @@ router.put('/:id/approve', authMiddleware, asyncHandler(async (req: Request, res
     },
   });
 
-  // TODO: Trigger orchestrator (will be implemented in Phase 2)
+  // Emit plan approved event
+  sseBroadcaster.emitPlanApproved(runId);
+
+  // Trigger orchestrator in background (non-blocking)
+  startOrchestrator(runId).catch(err => {
+    console.error(`Orchestrator failed for run ${runId}:`, err);
+    sseBroadcaster.emitRunFailed(runId, err.message);
+  });
 
   res.json({ run: updatedRun });
 }));
@@ -204,19 +213,25 @@ router.get('/:id/stream', optionalAuthMiddleware, asyncHandler(async (req: Reque
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders();
 
+  // Register with broadcaster
+  sseBroadcaster.addClient(runId, res);
+
   // Send initial connection event
   res.write(`data: ${JSON.stringify({ type: 'CONNECTED', runId, timestamp: new Date().toISOString() })}\n\n`);
 
-  // Store the response object for streaming updates
-  // In a real implementation, this would connect to a pub/sub system
-  // For now, we'll send periodic heartbeat
+  // Send periodic heartbeat
   const heartbeat = setInterval(() => {
-    res.write(`: heartbeat\n\n`);
+    try {
+      res.write(`: heartbeat\n\n`);
+    } catch {
+      clearInterval(heartbeat);
+    }
   }, 30000);
 
   // Clean up on client disconnect
   req.on('close', () => {
     clearInterval(heartbeat);
+    sseBroadcaster.removeClient(runId, res);
   });
 }));
 
